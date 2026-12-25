@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview --host 127.0.0.1",
     "build:cloud": "vite build --mode cloud --base=/",
-    "dev:cloud": "vite --mode cloud --host 127.0.0.1 --port 5174 --strictPort"
+    "dev:cloud": "vite --mode cloud --host 127.0.0.1 --port 5174 --strictPort",
+    "build:pages": "vite build --mode cloud --base=./"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^6.0.0",
