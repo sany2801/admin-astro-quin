@@ -1,4 +1,4 @@
-import { cloudClient, cloudMode } from './cloud-catalog'
+import { cloudClient, cloudMode, SUPABASE_URL } from './cloud-catalog'
 
 export const cloudPhotosEnabled = cloudMode || import.meta.env.VITE_CLOUD_PHOTOS_ENABLED === 'true'
 export async function storePhoto(image) {
@@ -15,4 +15,39 @@ export async function storeProductPhotos(product) {
   const images = []
   for (const image of product.images) images.push(await storePhoto(image))
   return { ...product, images, image: images[0] }
+}
+
+function catalogPhotoUrls(catalog) {
+  return new Set(
+    (catalog?.products || []).flatMap((product) => [
+      product.image,
+      ...(product.images || []),
+    ]).filter((image) => typeof image === 'string' && image),
+  )
+}
+
+function productPhotoPath(publicUrl) {
+  try {
+    const url = new URL(publicUrl)
+    const prefix = '/storage/v1/object/public/product-photos/'
+    if (url.origin !== SUPABASE_URL || !url.pathname.startsWith(prefix)) return null
+    return decodeURIComponent(url.pathname.slice(prefix.length))
+  } catch {
+    return null
+  }
+}
+
+export async function removeUnreferencedPhotos(previousCatalog, nextCatalog) {
+  if (!cloudPhotosEnabled) return
+
+  const remainingPhotos = catalogPhotoUrls(nextCatalog)
+  const paths = [...catalogPhotoUrls(previousCatalog)]
+    .filter((image) => !remainingPhotos.has(image))
+    .map(productPhotoPath)
+    .filter(Boolean)
+
+  if (!paths.length) return
+
+  const { error } = await cloudClient().storage.from('product-photos').remove([...new Set(paths)])
+  if (error) throw new Error('Каталог сохранён, но удаление фото из Supabase не завершилось.')
 }
